@@ -107,4 +107,5 @@ if __name__ == '__main__':
     if WINDOWS and options.integration:
         parser.error('Clipboard integration requires an isolated Xvfb session on Linux.')
     with tempfile.TemporaryDirectory(prefix='otp-build-') as work:
-        build(Path(work), options)
+        # Expand Windows 8.3 TEMP aliases before KeePass loads the plugin by path.
+        build(Path(work).resolve(strict=True), options)
