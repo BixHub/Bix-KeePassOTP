@@ -70,13 +70,13 @@ def build(tmp, args):
         with restore(key, args) as z:
             (tmp / name).write_bytes(z.read(member))
         dlls.append(name)
-    cc = RUNTIME + ['tasks/net472/csc.exe', '-nologo', '-noconfig', '-nostdlib', '-deterministic',
+    cc = RUNTIME + [tmp / 'tasks/net472/csc.exe', '-nologo', '-noconfig', '-nostdlib', '-deterministic',
                     '-checked+', '-warnaserror+', '-optimize+', '-langversion:5', '-codepage:65001']
     cc += ['-r:refs/' + name + '.dll' for name in FRAMEWORK]
     run(cc + ['-r:Mono.Cecil.dll', '-out:Metadata.exe', ROOT / 'tests/Metadata.cs'], tmp)
     cc += ['-r:' + n for n in ['KeePass.exe'] + dlls]
     run(cc + ['-target:library', '-out:' + PLUGIN] + sorted((ROOT / 'src').glob('*.cs')), tmp)
-    run(RUNTIME + ['Metadata.exe', PLUGIN, 'refs', '.'], tmp)
+    run(RUNTIME + [tmp / 'Metadata.exe', PLUGIN, 'refs', '.'], tmp)
     print('Plugin SHA-256:', digest((tmp / PLUGIN).read_bytes()), flush=True)
     test_cc = cc + ['-r:' + PLUGIN, '-out:BridgeTests.exe']
     tests = [ROOT / 'tests' / f for f in ('Fixtures.cs', 'LiveTests.cs', 'Tests.cs')]
@@ -84,14 +84,14 @@ def build(tmp, args):
     for image in (ROOT / 'tests/images').glob('*.png'):
         shutil.copyfile(image, tmp / image.name)
     launcher = [] if WINDOWS else ['xvfb-run', '-a', '-s', '-screen 0 1280x900x24 -nolisten tcp']
-    run(launcher + RUNTIME + ['BridgeTests.exe', 'test'], tmp)
+    run(launcher + RUNTIME + [tmp / 'BridgeTests.exe', 'test'], tmp)
     # InternalsVisibleTo requires both runners to use the same assembly name.
     # Preserve the portable harness, not the Linux-only clipboard runner.
     portable = (tmp / 'BridgeTests.exe').read_bytes()
     if args.integration:
         # Never operate the interactive desktop's clipboard.
         run(test_cc + tests + [ROOT / 'tests/Integration.cs', '-main:Go'], tmp)
-        run(launcher + RUNTIME + ['BridgeTests.exe'], tmp, env=dict(os.environ, OTP_TEST_XVFB='yes'))
+        run(launcher + RUNTIME + [tmp / 'BridgeTests.exe'], tmp, env=dict(os.environ, OTP_TEST_XVFB='yes'))
     OUT.mkdir(exist_ok=True)
     (OUT / 'BridgeTests.exe').write_bytes(portable)
     for name in [PLUGIN, 'KeePass.exe'] + dlls:
