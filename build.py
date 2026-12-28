@@ -75,7 +75,9 @@ def build(tmp, args):
     cc += ['-r:refs/' + name + '.dll' for name in FRAMEWORK]
     run(cc + ['-r:Mono.Cecil.dll', '-out:Metadata.exe', ROOT / 'tests/Metadata.cs'], tmp)
     cc += ['-r:' + n for n in ['KeePass.exe'] + dlls]
-    run(cc + ['-target:library', '-out:' + PLUGIN] + sorted((ROOT / 'src').glob('*.cs')), tmp)
+    # Path ordering folds case on Windows, changing the order of Wizard.cs and Wizard.Results.cs.
+    sources = sorted((ROOT / 'src').glob('*.cs'), key=lambda path: path.name)
+    run(cc + ['-target:library', '-out:' + PLUGIN] + sources, tmp)
     run(RUNTIME + [tmp / 'Metadata.exe', PLUGIN, 'refs', '.'], tmp)
     print('Plugin SHA-256:', digest((tmp / PLUGIN).read_bytes()), flush=True)
     test_cc = cc + ['-r:' + PLUGIN, '-out:BridgeTests.exe']
