@@ -1,4 +1,4 @@
-# KeePassOtpBridge · 2.1.0-preview.1
+# KeePassOtpBridge · 2.1.0
 
 **Match TOTP accounts to the KeePass entries you already have.** Review suggested destinations, compare a source with your vault and convert supported older OTP fields. No intermediate database or online decoder. Saved native fields work without the plugin.
 
@@ -6,11 +6,13 @@
 
 ![Reviewing suggested matches with synthetic accounts](docs/images/mapping-en.png)
 
-## Try the Windows preview
+## Install on Windows
+
+[Download the Windows ZIP and checksums](https://github.com/BixHub/KeePassOtpBridge/releases/tag/v2.1.0)
 
 Target: KeePass **2.61**, .NET Framework **4.8**. Independent third-party plugin, not KeePassXC or an Android app. German or English follows Windows UI culture. The unsigned DLLs have full access to your unlocked vault. Use a disposable test installation and synthetic accounts first. Keep an independent backup and separate recovery codes.
 
-1. Compare `Get-FileHash .\KeePassOtpBridge-2.1.0-preview.1-Windows.zip` in PowerShell with `SHA256SUMS.txt`. Checksums do not prove authorship. Extract outside KeePass.
+1. Compare `Get-FileHash .\KeePassOtpBridge-2.1.0-Windows.zip` in PowerShell with `SHA256SUMS.txt`. Checksums do not prove authorship. Extract outside KeePass.
 2. In KeePass open **Tools → Plugins → Open Folder**. Save and close KeePass. If upgrading, move your old OtpBridge folder outside the plugins directory first.
 3. Copy the entire **OtpBridge** folder (all five DLLs) into that plugins directory. Start KeePass and check **Tools → Plugins**. To uninstall, close KeePass and remove that folder.
 

@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 [assembly:System.Reflection.AssemblyTitle("KeePassOtpBridge")]
 [assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
 [assembly:System.Reflection.AssemblyFileVersion("2.1.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("2.1.0-preview.1")]
+[assembly:System.Reflection.AssemblyInformationalVersion("2.1.0")]
 namespace OtpBridge
 {
 internal sealed class Refusal : Exception

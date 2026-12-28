@@ -1,4 +1,4 @@
-# KeePassOtpBridge · 2.1.0-preview.1
+# KeePassOtpBridge · 2.1.0
 
 Übernimm TOTP-Konten in **bestehende KeePass-Einträge**. Die Bridge vergleicht die Quelle mit deinem Tresor. Du entscheidest pro Konto. Nach dem Speichern bleiben die nativen OTP-Felder auch ohne das Plugin nutzbar.
 
@@ -6,11 +6,13 @@
 
 ![Zuordnung mit erfundenen Testkonten](docs/images/mapping-de.png)
 
-## Vorschau unter Windows testen
+## Installation unter Windows
+
+[Windows-ZIP und Prüfsummen herunterladen](https://github.com/BixHub/KeePassOtpBridge/releases/tag/v2.1.0)
 
 Ziel: **KeePass 2.61 und .NET Framework 4.8**. Die Oberfläche folgt der Windows-Anzeigesprache (Deutsch, sonst Englisch). Kein Plugin für KeePassXC oder Android. Die DLLs sind nicht signiert und laufen mit den Rechten von KeePass. Erst in einer separaten Testinstallation mit künstlichen Einträgen ausprobieren. Eine unabhängige Sicherung und Wiederherstellungscodes getrennt aufbewahren.
 
-1. Vergleiche in PowerShell `Get-FileHash .\KeePassOtpBridge-2.1.0-preview.1-Windows.zip` mit `SHA256SUMS.txt`. Eine Prüfsumme belegt nicht die Herkunft. Entpacke die ZIP außerhalb von KeePass.
+1. Vergleiche in PowerShell `Get-FileHash .\KeePassOtpBridge-2.1.0-Windows.zip` mit `SHA256SUMS.txt`. Eine Prüfsumme belegt nicht die Herkunft. Entpacke die ZIP außerhalb von KeePass.
 2. Öffne über **Extras → Plugins** den Plugin-Ordner. Speichere und schließe KeePass. Verschiebe beim Update den bisherigen OtpBridge-Ordner aus dem Plugin-Verzeichnis heraus.
 3. Kopiere den Ordner **OtpBridge** mit allen fünf DLLs in den Plugin-Ordner. Starte KeePass und prüfe unter **Extras → Plugins**, ob die Bridge geladen ist. Zum Entfernen bei geschlossenem KeePass nur diesen Ordner herausnehmen.
 
