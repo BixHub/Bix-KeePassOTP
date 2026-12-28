@@ -403,7 +403,6 @@ partial class Tests
     {
         try
         {
-            System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
             Bootstrap();
             Run(args);
             return 0;
@@ -432,18 +431,20 @@ partial class Tests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static void Run(string[] args)
     {
+        var locale = System.Threading.Thread.CurrentThread;
+        locale.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
         if(args.Length==1 && args[0]=="loader") {Loader();return;}
         if(args.Length==1 && args[0]=="live") {LiveTests();Loader();return;}
-        var locale = System.Threading.Thread.CurrentThread;
+        if(args.Length==1 && args[0]=="next") {NextTests();return;}
         var bridge = new OtpBridgeExt();
         locale.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
-        Check(bridge.GetMenuItem(PluginMenuType.Main).Text.ToLowerInvariant().Contains("import qr"), "English import menu");
+        Check(bridge.GetMenuItem(PluginMenuType.Main).DropDownItems["import"].Text.ToLowerInvariant().Contains("import"), "English import menu");
         bool removable;
         try { Vault.Ready(null, out removable); throw new Exception("No vault accepted"); }
         catch(Refusal ex) { Check(ex.Message.Contains("save"), "English save warning"); }
         locale.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
-        Check(bridge.GetMenuItem(PluginMenuType.Main).Text.Contains("importieren"), "German import menu");
-        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,0,1,0), "plugin release version");
+        Check(bridge.GetMenuItem(PluginMenuType.Main).DropDownItems["import"].Text.Contains("importieren"), "German import menu");
+        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,1,0,0), "plugin release version");
         Check(Vault.Allowed(@"F:\", DriveType.Removable, true), "ready removable drive accepted without label or format");
         Check(Vault.Allowed(@"z:\", DriveType.Removable, true), "lowercase removable drive letter accepted");
         Check(Vault.Allowed(@"C:\", DriveType.Fixed, true), "existing fixed drive support");
@@ -471,7 +472,8 @@ partial class Tests
         }
         var sha=Decoder.Parse(one+"&algorithm=SHA256&digits=8&period=30").Accounts.Single();
         Check(sha.Algorithm=="HMAC-SHA-256" && sha.Length==8,"setup QR SHA256 / eight digits");
-        foreach(var bad in new[]{one+"&period=60",one+"&secret=ABC",one+"&counter=0",one+"&digits=7",one+"&algorithm=MD5",
+        Check(Decoder.Parse(one+"&period=60&digits=7").Accounts.Single().Length==7 && Decoder.Parse(one+"&period=60").Accounts.Single().Period==60,"custom period and 7 digits accepted");
+        foreach(var bad in new[]{one+"&period=4",one+"&period=301",one+"&period=+30",one+"&period=30&period=30",one+"&secret=ABC",one+"&counter=0",one+"&digits=9",one+"&algorithm=MD5",
             one.Replace("totp/","hotp/"),one.Replace("issuer=Atlas","issuer=wrong"),one.Replace("GEZD","0EZD"),
             one.Replace("alex","%7BPASSWORD%7D"),one.Replace("alex","%0A"),one.Replace("alex","%ZZ"),one+"#ignored"})
             Reject(()=>Decoder.Parse(bad),"invalid or unsupported setup parameters refused");
@@ -480,6 +482,10 @@ partial class Tests
         var badHeader=File.ReadAllBytes(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Scanner-dicht.png"));
         badHeader[18]=255; File.WriteAllBytes(malformed,badHeader);
         Reject(()=>Picture.Load(malformed),"oversized image refused before decode"); File.Delete(malformed);
+        NextTests();
+        InputTests();
+        LegacyTests();
+        BackupTests();
         MismatchTest();
         PictureTest();
         PickerTest();
@@ -639,10 +645,11 @@ partial class Tests
         var demo = Decoder.Parse(Fixture.Example()).Accounts;
         var entries = Vault.Entries(db);
         Check(entries.Count == 2, "recycle bin excluded");
-        Check(Vault.Suggest(demo[0], entries) == atlas, "domain + username match");
-        Check(Vault.Suggest(demo[0], new[] { atlas, atlas.CloneDeep() }) == null,
+        var index = new Inventory(entries);
+        Check(FindingRow.Compare(index,demo[0],entries,null,false).Plan.Entry == atlas, "domain + username match");
+        Check(FindingRow.Compare(index,demo[0],new List<PwEntry> { atlas, atlas.CloneDeep() },null,false).Plan.Entry == null,
               "ambiguous match not preselected");
-        Check(Vault.Suggest(demo[1], entries) == null && Vault.HasOtp(second),
+        Check(FindingRow.Compare(index,demo[1],entries,null,false).Plan.Entry == null && Vault.HasOtp(second),
               "existing third-party OTP protected");
         using (var w = new Wizard(db))
         {

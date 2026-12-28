@@ -20,6 +20,7 @@ partial class Tests {
     static void Pump(int n){var sw=System.Diagnostics.Stopwatch.StartNew();while(sw.ElapsedMilliseconds<n){Application.DoEvents();System.Threading.Thread.Sleep(15);}}
     [STAThread] static void Integration(){
         if(Path.DirectorySeparatorChar!='/' || Environment.GetEnvironmentVariable("OTP_TEST_XVFB")!="yes")throw new Exception("Requires disposable Xvfb");
+        SmartTests();
         using(var mw=new KeePass.Forms.MainForm()) {mw.StartPosition=FormStartPosition.Manual;mw.Bounds=new Rectangle(200,100,840,690);var db=mw.ActiveDatabase;var key=new CompositeKey();key.AddUserKey(new KcpPassword("test-only"));
         var file=Path.Combine(Path.GetTempPath(),"fake-"+Guid.NewGuid().ToString("N")+".kdbx");db.New(IOConnectionInfo.FromPath(file),key);
         var accounts=Decoder.Parse(Fixture.Example()).Accounts;

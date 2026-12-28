@@ -13,6 +13,8 @@ Compare the result with `release.sha256`. The first run downloads checksum-pinne
 
 ## Additional Linux verification
 
+The portable suite checks synthetic region geometry and cancellation (no desktop capture), manual entry, JSON limits, legacy conversion and source comparison after reopening. The integration suite adds Smart Copy rollover and cancellation against a disposable KeePass window. Neither suite proves Windows display scaling or mobile interoperability.
+
 Use Mono 6.12 with development assemblies, WinForms, libgdiplus, fonts, Xvfb and xauth. Run `python3 build.py --integration` from a disposable session. This starts an isolated X server for tests including clipboard and period rollover. Only synthetic inputs are used. This is a verification environment, not a Linux webcam support claim.
 
 ## Packaging a release

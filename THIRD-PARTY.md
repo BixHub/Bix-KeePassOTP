@@ -1,5 +1,7 @@
 # Dependency notices
 
+Format references only, not linked libraries: [Aegis vault](https://github.com/beemdevelopment/Aegis/blob/master/docs/vault.md) and [2FAS Android backup schema](https://github.com/twofas/2fas-android/blob/master/data/services/src/main/java/com/twofasapp/data/services/domain/BackupContent.kt). Import reads a limited plaintext subset; neither app is required.
+
 The plugin is GPL-3.0-or-later. KeePass itself is not included in the release. [KeePass 2.61](https://keepass.info/) is the build/test reference (official portable archive). This project is independent of KeePass, Google and storage providers.
 
 ## Distributed without modification

@@ -18,7 +18,7 @@ PLUGIN = 'OtpBridge.dll'
 LIBS = {'aforge': 'lib/AForge.dll', 'aforge.video': 'lib/AForge.Video.dll',
         'aforge.video.directshow': 'lib/AForge.Video.DirectShow.dll',
         'zxing.net': 'lib/net48/zxing.dll'}
-FRAMEWORK = ['mscorlib', 'System', 'System.Core', 'System.Xml', 'System.Drawing', 'System.Windows.Forms']
+FRAMEWORK = ['mscorlib', 'System', 'System.Core', 'System.Xml', 'System.Drawing', 'System.Windows.Forms', 'System.Runtime.Serialization']
 WINDOWS = os.name == 'nt'
 RUNTIME = [] if WINDOWS else ['mono']
 
@@ -79,7 +79,7 @@ def build(tmp, args):
     run(RUNTIME + [tmp / 'Metadata.exe', PLUGIN, 'refs', '.'], tmp)
     print('Plugin SHA-256:', digest((tmp / PLUGIN).read_bytes()), flush=True)
     test_cc = cc + ['-r:' + PLUGIN, '-out:BridgeTests.exe']
-    tests = [ROOT / 'tests' / f for f in ('Fixtures.cs', 'LiveTests.cs', 'Tests.cs')]
+    tests = [ROOT / 'tests' / f for f in ('Fixtures.cs', 'LiveTests.cs', 'NextTests.cs', 'InputTests.cs', 'LegacyTests.cs', 'BackupTests.cs', 'Tests.cs')]
     run(test_cc + tests, tmp)
     for image in (ROOT / 'tests/images').glob('*.png'):
         shutil.copyfile(image, tmp / image.name)
@@ -90,7 +90,7 @@ def build(tmp, args):
     portable = (tmp / 'BridgeTests.exe').read_bytes()
     if args.integration:
         # Never operate the interactive desktop's clipboard.
-        run(test_cc + tests + [ROOT / 'tests/Integration.cs', '-main:Go'], tmp)
+        run(test_cc + tests + [ROOT / 'tests/Integration.cs', ROOT / 'tests/SmartTests.cs', '-main:Go'], tmp)
         run(launcher + RUNTIME + [tmp / 'BridgeTests.exe'], tmp, env=dict(os.environ, OTP_TEST_XVFB='yes'))
     OUT.mkdir(exist_ok=True)
     (OUT / 'BridgeTests.exe').write_bytes(portable)

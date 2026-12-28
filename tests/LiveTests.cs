@@ -22,14 +22,24 @@ partial class Tests
         e.Strings.Set("TimeOtp-Secret-Base32",a.Key);
         e.Strings.Set("TimeOtp-Length",new ProtectedString(false,a.Length.ToString()));
         e.Strings.Set("TimeOtp-Algorithm",new ProtectedString(false,a.Algorithm));
-        e.Strings.Set("TimeOtp-Period",new ProtectedString(false,"30"));
+        e.Strings.Set("TimeOtp-Period",new ProtectedString(false,a.Period.ToString()));
         return e;
     }
     static void LiveTests()
     {
+        var rollover=DateTimeOffset.FromUnixTimeSeconds(1500000000);
+        var threshold=rollover.AddSeconds(-5);
+        Check(!Live.ShouldWait(threshold.AddTicks(-1),30),"Smart Copy copies with just over five seconds left");
+        Check(!Live.ShouldWait(threshold,30),"Smart Copy copies with exactly five seconds left");
+        Check(Live.ShouldWait(threshold.AddTicks(1),30),"Smart Copy waits with just under five seconds left");
+        var halfway=threshold.AddMilliseconds(500);
+        Check(Live.Remaining(halfway.ToUnixTimeSeconds(),30)==5 && Live.ShouldWait(halfway,30),
+            "Smart Copy waits with 4.5 seconds left while the countdown displays five");
+        Check(Live.ShouldWait(rollover.AddTicks(-1),5) && !Live.ShouldWait(rollover,5) && Live.ShouldWait(rollover.AddTicks(1),5),
+            "Smart Copy resets at the exact rollover of a five-second period");
         var plug=new OtpBridgeExt();
         using(var menu=plug.GetMenuItem(PluginMenuType.Entry)) {
-            Check(menu!=null && menu.DropDownItems.OfType<ToolStripMenuItem>().Select(m=>m.Name).SequenceEqual(new[]{"copyCode","showCode","showSetup","importQr","maskCodes"}),"entry context menu with copy, show, setup, import, masking");
+            Check(menu!=null && new[]{"copyCode","showCode","showSetup","importQr","maskCodes"}.All(name=>menu.DropDownItems[name]!=null),"entry context menu with copy, show, setup, import, masking");
         }
         var db=new PwDatabase(); var key=new CompositeKey();key.AddUserKey(new KcpPassword("test-only"));
         var dir=Path.Combine(Path.GetTempPath(),"BridgeLive-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
@@ -65,10 +75,38 @@ partial class Tests
         e8.Strings.Set("UserName",new ProtectedString(true,"sensitive"));
         using(var rendered=Live.Qr(db,e8))Check(Decoder.Frame(rendered).Accounts.Single().Name=="Konto","protected login not included as QR label");
         e.Strings.Set("TimeOtp-Period",new ProtectedString(false,"45"));
-        Reject(()=>Live.Qr(db,e),"nonstandard period never silently converted for QR");
-        e.Strings.Remove("TimeOtp-Period");e.Strings.Set("TimeOtp-Secret",new ProtectedString(true,"unrelated"));
+        e.Strings.Set("TimeOtp-Length",new ProtectedString(false,"7"));
+        Check(Live.Supported(e) && Live.Code(db,e).Length==7,"native 7-digit code with 45-second period");
+        using(var rendered=Live.Qr(db,e)) {
+            var parsed=Decoder.Frame(rendered).Accounts.Single();
+            Check(parsed.Period==45 && parsed.Length==7,"setup QR retains custom period and seven digits");
+        }
+        foreach(int period in new[]{5,45,300}) {
+            e.Strings.Set("TimeOtp-Period",new ProtectedString(false,period.ToString()));
+            Check(Live.Period(e)==period && Live.Remaining(period-1,period)==1 && Live.Remaining(period,period)==period &&
+                Live.Code(db,e).Length==7,"period-specific countdown and native code: "+period);
+        }
+        using(var view=new Display(db,e,false,()=>true,()=>{},30)) {
+            view.Show();Application.DoEvents();
+            Check(Find<Label>(view,"digits").Text.Count(Char.IsDigit)==7 &&
+                Find<ProgressBar>(view,"life").Maximum==300,"custom-period viewer uses seven digits and full countdown scale");
+            e.Strings.Set("TimeOtp-Length",new ProtectedString(false,"6"));
+            view.Pulse();Check(!view.Visible,"changing OTP parameters disarms viewer");
+        }
+        foreach(string value in new[]{"", "4", "301", "030", "30 ", "+30", "0", "-1", "30\0", "2147483648"}) {
+            e.Strings.Set("TimeOtp-Period",new ProtectedString(false,value));
+            Check(!Live.Supported(e) && Live.Code(db,e)=="","invalid period blocked");
+        }
+        Reject(()=>Live.Qr(db,e),"invalid period never silently converted for QR");
+        e.Strings.Remove("TimeOtp-Period");
+        Check(Live.Period(e)==30 && Live.Supported(e),"missing period defaults to 30");
+        e.Strings.Set("TimeOtp-Length",new ProtectedString(false,"9"));
+        Check(!Live.Supported(e),"unsupported digit length blocked");
+        e.Strings.Remove("TimeOtp-Length");
+        e.Strings.Set("TimeOtp-Secret",new ProtectedString(true,"unrelated"));
         Check(Live.Code(db,e)=="","ambiguous key fields fail closed");
-        e.Strings.Remove("TimeOtp-Secret");e.Strings.Set("TimeOtp-Secret-Base32",new ProtectedString(true,"INVALID!"));
+        e.Strings.Remove("TimeOtp-Secret");e.Strings.Set("TimeOtp-Secret-Base32",new ProtectedString(true,"INVALID!INVALID!"));
+        Check(!Live.Supported(e) && Live.Code(db,e)=="","invalid base32 rejected despite plausible length");
         Reject(()=>Live.Qr(db,e),"malformed secret not exported");
         db.Close(); Check(Live.Code(db,e8)=="","no code after lock");
         Reject(()=>Live.Qr(db,e8),"no setup after lock"); File.Delete(file);Directory.Delete(dir);
@@ -103,6 +141,7 @@ partial class Tests
         using(var mw=new KeePass.Forms.MainForm()) {
             var fake=new DummyHost{Window=mw,Db=db}; var host=(IPluginHost)fake.GetTransparentProxy();
             var plugin=new OtpBridgeExt();Check(plugin.Initialize(host) && mw.Controls.Find("m_lvEntries",true).Single() is ListView,"KeePass 2.61 actual entries list resolved");
+            Check(!plugin.smartCopy,"Smart Copy is opt-in by default");
             using(var menu=plugin.GetMenuItem(PluginMenuType.Entry)) {
                 var mask=(ToolStripMenuItem)menu.DropDownItems["maskCodes"];mask.PerformClick();
                 Check(fake.Settings.GetBool("OtpBridge.MaskCodes",false),"mask toggle persists only preference");

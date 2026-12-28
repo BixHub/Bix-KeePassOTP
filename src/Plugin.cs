@@ -18,129 +18,346 @@ public sealed class OtpBridgeExt : Plugin
     CodeColumn column;
     ListView list;
     Timer timer;
-    const string MaskKey="OtpBridge.MaskCodes";
-    bool masked,cleared;
-    long last=-1;
+    const string MaskKey = "OtpBridge.MaskCodes";
+    internal const string SmartKey = "OtpBridge.SmartCopy";
+    internal bool smartCopy;
+    bool masked, cleared;
+    long last = -1;
     public override bool Initialize(IPluginHost h)
     {
-        if(h==null || host!=null) return false;
-        host=h;
-        try {
-            masked=h.CustomConfig.GetBool(MaskKey,false);
-            column=new CodeColumn(Copy);
+        if (h == null || host != null)
+            return false;
+        host = h;
+        try
+        {
+            masked = h.CustomConfig.GetBool(MaskKey, false);
+            smartCopy = h.CustomConfig.GetBool(SmartKey, false);
+            column = new CodeColumn(Copy);
             h.ColumnProviderPool.Add(column);
-            list=h.MainWindow.Controls.Find("m_lvEntries",true).OfType<ListView>().FirstOrDefault();
-            timer=new Timer{Interval=200};timer.Tick+=Tick;timer.Start();
+            list = h.MainWindow.Controls.Find("m_lvEntries", true).OfType<ListView>().FirstOrDefault();
+            timer = new Timer { Interval = 200 };
+            timer.Tick += Tick;
+            timer.Start();
             return true;
-        } catch(Exception) {Terminate();return false;}
+        }
+        catch (Exception)
+        {
+            Terminate();
+            return false;
+        }
     }
-    void Tick(object sender,EventArgs args)
+    void Tick(object sender, EventArgs args)
     {
-        if(host==null || list==null || list.IsDisposed || !list.IsHandleCreated) return;
-        long t=Live.Now;if(t==last)return;last=t;
-        try {
-            var layout=KeePass.Program.Config.MainWindow.EntryListColumns;
-            var c=layout.FirstOrDefault(x=>x.Type==KeePass.App.Configuration.AceColumnType.PluginExt && x.CustomName=="2FA");
-            if(c==null)return;
-            bool hide=masked || c.HideWithAsterisks || !AppPolicy.Current.UnhidePasswords;
-            if(hide && cleared)return;
-            if(!hide && (!list.Visible || host.MainWindow.WindowState==FormWindowState.Minimized))return;
-            CodeColumn.Refresh(list,layout,host.Database,hide);cleared=hide;
-        } catch(Exception) { /* List is being recreated, retry next tick without logging data. */ }
+        if (host == null || list == null || list.IsDisposed || !list.IsHandleCreated)
+            return;
+        long t = Live.Now;
+        if (t == last)
+            return;
+        last = t;
+        try
+        {
+            var layout = KeePass.Program.Config.MainWindow.EntryListColumns;
+            var c = layout.FirstOrDefault(x => x.Type == KeePass.App.Configuration.AceColumnType.PluginExt &&
+                                               x.CustomName == "2FA");
+            if (c == null)
+                return;
+            bool hide = masked || c.HideWithAsterisks || !AppPolicy.Current.UnhidePasswords;
+            if (hide && cleared)
+                return;
+            if (!hide && (!list.Visible || host.MainWindow.WindowState == FormWindowState.Minimized))
+                return;
+            CodeColumn.Refresh(list, layout, host.Database, hide);
+            cleared = hide;
+        }
+        catch (Exception)
+        { /* List is being recreated, retry next tick without logging data. */
+        }
     }
     public override void Terminate()
     {
-        if(timer!=null){timer.Stop();timer.Tick-=Tick;timer.Dispose();timer=null;}
-        if(host!=null && column!=null) {
-            try{CodeColumn.Refresh(list,KeePass.Program.Config.MainWindow.EntryListColumns,null,true);}catch(Exception){}
+        if (timer != null)
+        {
+            timer.Stop();
+            timer.Tick -= Tick;
+            timer.Dispose();
+            timer = null;
+        }
+        if (host != null && column != null)
+        {
+            try
+            {
+                CodeColumn.Refresh(list, KeePass.Program.Config.MainWindow.EntryListColumns, null, true);
+            }
+            catch (Exception)
+            {
+            }
             host.ColumnProviderPool.Remove(column);
         }
-        column=null;list=null;host=null;
+        column = null;
+        list = null;
+        host = null;
     }
     PwEntry Selected()
     {
-        if(host==null || host.MainWindow.IsDisposed || host.MainWindow.GetSelectedEntriesCount()!=1) return null;
-        var e=host.MainWindow.GetSelectedEntry(true);
-        return Live.Belongs(host.Database,e) && Live.Supported(e)?e:null;
+        if (host == null || host.MainWindow.IsDisposed || host.MainWindow.GetSelectedEntriesCount() != 1)
+            return null;
+        var e = host.MainWindow.GetSelectedEntry(true);
+        return Live.Belongs(host.Database, e) && Live.Supported(e) ? e : null;
     }
     void Copy(PwEntry e)
     {
-        if(e==null || e!=Selected() || !AppPolicy.Try(AppPolicyId.CopyToClipboard))return;
-        try {
-            var db=host.Database;
-            long t=Live.Now;string code=Live.Code(db,e);
-            if(t/30!=Live.Now/30) code=Live.Code(db,e);
-            if(code.Length!=0 && e==Selected() && db==host.Database && ClipboardUtil.Copy(code,false,true,e,db,host.MainWindow.Handle)) {
-                host.MainWindow.StartClipboardCountdown();return;
+        if (e == null || e != Selected() || !AppPolicy.Try(AppPolicyId.CopyToClipboard))
+            return;
+        try
+        {
+            var db = host.Database;
+            var unchanged = Live.Unchanged(e);
+            var root = db.RootGroup;
+            bool smart = smartCopy, hide = masked, modified = db.Modified;
+            int period = Live.Period(e);
+            Func<bool> valid = () => host != null && host.Database == db && db.IsOpen && db.RootGroup == root &&
+                                     db.Modified == modified && e == Selected() && unchanged() &&
+                                     AppPolicy.Current.CopyToClipboard && smartCopy == smart && masked == hide &&
+                                     host.CustomConfig.GetBool(SmartKey, false) == smart &&
+                                     host.CustomConfig.GetBool(MaskKey, false) == hide;
+            if (!valid())
+                return;
+            var now = DateTimeOffset.UtcNow;
+            bool defer = smart && Live.ShouldWait(now, period);
+            if (!defer)
+            {
+                long sampled;
+                string code = Live.Code(db, e, out sampled);
+                if (!valid())
+                    return;
+                now = DateTimeOffset.UtcNow;
+                if (sampled / period != now.ToUnixTimeSeconds() / period)
+                    return;
+                defer = smart && Live.ShouldWait(now, period);
+                if (!defer && Store(code, e, db))
+                    return;
             }
-        } catch(Exception) { }
-        MessageBox.Show(host.MainWindow,I18n.T("Kein Code kopiert. Bitte TOTP und Zwischenablage prüfen.",
-                "No code copied. Check TOTP and the clipboard."),"OTP Bridge");
+            if (defer)
+            {
+                bool failed = false;
+                using (var wait = new SmartCopy(now.ToUnixTimeSeconds(), period, valid, delegate(long boundary) {
+                           long sampled;
+                           string fresh = Live.Code(db, e, out sampled);
+                           if (sampled == boundary && valid() && Live.Now == boundary)
+                               failed = !Store(fresh, e, db);
+                       }))
+                {
+                    GlobalWindowManager.AddWindow(wait, wait);
+                    try
+                    {
+                        wait.ShowDialog(host.MainWindow);
+                    }
+                    finally
+                    {
+                        GlobalWindowManager.RemoveWindow(wait);
+                    }
+                }
+                if (!failed)
+                    return;
+            }
+        }
+        catch (Exception)
+        {
+        }
+        if (host != null)
+            MessageBox.Show(host.MainWindow,
+                            I18n.T("Kein Code kopiert. Bitte TOTP und Zwischenablage prüfen.",
+                                   "No code copied. Check TOTP and the clipboard."),
+                            "OTP Bridge");
+    }
+    bool Store(string code, PwEntry e, PwDatabase db)
+    {
+        if (code.Length == 0 || !ClipboardUtil.Copy(code, false, true, e, db, host.MainWindow.Handle))
+            return false;
+        host.MainWindow.StartClipboardCountdown();
+        return true;
     }
     void View(bool setup)
     {
-        var e=Selected();if(e==null || !AppPolicy.Try(AppPolicyId.UnhidePasswords) || (setup && !AppPolicy.Try(AppPolicyId.Export)))return;
-        var db=host.Database;var key=e.Strings.GetSafe("TimeOtp-Secret-Base32");
-        using(var view=new Display(db,e,setup,()=>host!=null && db==host.Database && e==Selected() &&
-              Object.ReferenceEquals(key,e.Strings.GetSafe("TimeOtp-Secret-Base32")),()=>Copy(e),setup?30:60)) {
-            GlobalWindowManager.AddWindow(view,view);
-            try {view.ShowDialog(host.MainWindow);}finally{GlobalWindowManager.RemoveWindow(view);}
+        var e = Selected();
+        if (e == null || !AppPolicy.Try(AppPolicyId.UnhidePasswords) || (setup && !AppPolicy.Try(AppPolicyId.Export)))
+            return;
+        var db = host.Database;
+        var unchanged = Live.Unchanged(e);
+        bool pending = false;
+        Func<bool> valid = () => host != null && db == host.Database && e == Selected() && unchanged();
+        bool defer = smartCopy;
+        using (var view = new Display(db, e, setup, valid, delegate {
+                   if (defer)
+                       pending = true;
+                   else
+                       Copy(e);
+               }, setup ? 30 : 60))
+        {
+            view.CloseOnCopy = defer;
+            GlobalWindowManager.AddWindow(view, view);
+            try
+            {
+                view.ShowDialog(host.MainWindow);
+            }
+            finally
+            {
+                GlobalWindowManager.RemoveWindow(view);
+            }
         }
+        if (pending && valid() && smartCopy)
+            Copy(e);
     }
     public override ToolStripMenuItem GetMenuItem(PluginMenuType t)
     {
-        if(t==PluginMenuType.Main) return new ToolStripMenuItem(I18n.T("OTP Bridge – QR-Code importieren…", "OTP Bridge – Import QR code…"),null,Open);
-        if(t!=PluginMenuType.Entry) return null;
-        var menu=new ToolStripMenuItem("OTP Bridge");
-        var copy=new ToolStripMenuItem(I18n.T("2FA-Code kopieren", "Copy 2FA code"),null,delegate{Copy(Selected());}){Name="copyCode"};
-        var show=new ToolStripMenuItem(I18n.T("2FA-Code anzeigen…", "Show 2FA code…"),null,delegate{View(false);}){Name="showCode"};
-        var setup=new ToolStripMenuItem(I18n.T("Einrichtungs-QR-Code anzeigen…", "Show setup QR code…"),null,delegate{View(true);}){Name="showSetup"};
-        var import=new ToolStripMenuItem(I18n.T("QR-Code importieren…", "Import QR code…"),null,Open){Name="importQr"};
-        var mask=new ToolStripMenuItem(I18n.T("Codes in der 2FA-Spalte verdecken", "Hide codes in the 2FA column")){Name="maskCodes",Checked=masked};
-        mask.Click+=delegate {
-            if(host==null)return;
-            masked=!masked;mask.Checked=masked;host.CustomConfig.SetBool(MaskKey,masked);
-            last=-1;cleared=false;Tick(null,EventArgs.Empty);
+        if (t != PluginMenuType.Entry && t != PluginMenuType.Main)
+            return null;
+        var menu = new ToolStripMenuItem("OTP Bridge");
+        var mask =
+            new ToolStripMenuItem(I18n.T("Codes in der 2FA-Spalte verdecken",
+                                         "Hide codes in the 2FA column")) { Name = "maskCodes", Checked = masked };
+        mask.Click += delegate
+        {
+            if (host == null)
+                return;
+            masked = !masked;
+            mask.Checked = masked;
+            host.CustomConfig.SetBool(MaskKey, masked);
+            last = -1;
+            cleared = false;
+            Tick(null, EventArgs.Empty);
         };
-        menu.DropDownItems.AddRange(new ToolStripItem[]{copy,show,setup,new ToolStripSeparator(),import,new ToolStripSeparator(),mask});
-        menu.DropDownOpening+=delegate {
-            bool available=Selected()!=null;
-            copy.Enabled=available && AppPolicy.Current.CopyToClipboard;
-            show.Enabled=available && AppPolicy.Current.UnhidePasswords;
-            setup.Enabled=available && Live.RevealAllowed;
-            import.Enabled=host!=null && host.Database!=null && host.Database.IsOpen;
-            mask.Checked=masked;
+        menu.DropDownOpening += delegate
+        {
+            mask.Checked = masked;
+        };
+        if (t == PluginMenuType.Main)
+        {
+            menu.DropDownItems.Add(new ToolStripMenuItem(I18n.T("2FA importieren…", "Import 2FA…"), null,
+                                                         delegate { Open(Flow.Import); }) { Name = "import" });
+            menu.DropDownItems.Add(new ToolStripMenuItem(I18n.T("Übernahme prüfen…", "Verify migration…"), null,
+                                                         delegate { Open(Flow.Verify); }) { Name = "verify" });
+            menu.DropDownItems.Add(new ToolStripMenuItem(I18n.T("OTP-Bestand durchsuchen…", "Browse OTP inventory…"),
+                                                         null, delegate { Open(Flow.Health); }) { Name = "health" });
+            menu.DropDownItems.Add(new ToolStripMenuItem(I18n.T("Altformate migrieren…", "Migrate legacy fields…"),
+                                                         null, delegate { Open(Flow.Migrate); }) { Name = "migrate" });
+            menu.DropDownItems.Add(new ToolStripSeparator());
+            var settings = new ToolStripMenuItem(I18n.T("Einstellungen", "Settings")) { Name = "settings" };
+            settings.DropDownItems.Add(mask);
+            var smart = new ToolStripMenuItem(
+                I18n.T("Smart Copy · unter 5 s auf frischen Code warten",
+                       "Smart Copy · wait for a fresh code below 5 s")) { Name = "smartCopy", Checked = smartCopy };
+            smart.Click += delegate
+            {
+                if (host == null)
+                    return;
+                host.CustomConfig.SetBool(SmartKey, !smartCopy);
+                smart.Checked = smartCopy = !smartCopy;
+            };
+            settings.DropDownItems.Add(smart);
+            menu.DropDownItems.Add(settings);
+            return menu;
+        }
+        var copy = new ToolStripMenuItem(I18n.T("2FA-Code kopieren", "Copy 2FA code"), null,
+                                         delegate { Copy(Selected()); }) { Name = "copyCode" };
+        var show = new ToolStripMenuItem(I18n.T("2FA-Code anzeigen…", "Show 2FA code…"), null,
+                                         delegate { View(false); }) { Name = "showCode" };
+        var setup = new ToolStripMenuItem(I18n.T("Einrichtungs-QR-Code anzeigen…", "Show setup QR code…"), null,
+                                          delegate { View(true); }) { Name = "showSetup" };
+        var import = new ToolStripMenuItem(I18n.T("2FA einrichten", "Set up 2FA")) { Name = "importQr" };
+        menu.DropDownItems.AddRange(new ToolStripItem[] { copy, show, setup, import, new ToolStripSeparator(), mask });
+        PwEntry target = null;
+        foreach (var name in new[] { "snip", "openImage", "manual", "camera" })
+        {
+            var source = name;
+            var label = source == "snip"        ? I18n.T("Bildschirmbereich…", "Screen region…")
+                        : source == "openImage" ? I18n.T("QR-Bild…", "QR image…")
+                        : source == "manual"    ? I18n.T("Manuell…", "Manual…")
+                                                : I18n.T("Kamera…", "Camera…");
+            import.DropDownItems.Add(new ToolStripMenuItem(label, null, delegate {
+                if (target != null && target == CurrentTarget())
+                    Open(Flow.Import, target, source);
+            }) { Name = source });
+        }
+        menu.DropDownOpening += delegate
+        {
+            target = CurrentTarget();
+            bool available = Selected() != null;
+            copy.Available = show.Available = setup.Available = available;
+            copy.Enabled = available && AppPolicy.Current.CopyToClipboard;
+            show.Enabled = available && AppPolicy.Current.UnhidePasswords;
+            setup.Enabled = available && Live.RevealAllowed;
+            import.Available = !available;
+            import.Enabled = target != null;
         };
         return menu;
     }
-    void Open(object sender, EventArgs args)
+    PwEntry CurrentTarget()
     {
+        if (host == null || host.MainWindow.IsDisposed || host.MainWindow.GetSelectedEntriesCount() != 1)
+            return null;
+        var e = host.MainWindow.GetSelectedEntry(true);
+        return Live.Belongs(host.Database, e) && !Vault.HasOtp(e) ? e : null;
+    }
+    void Open(Flow mode, PwEntry target = null, string source = null)
+    {
+        if (host == null)
+            return;
         var db = host.Database;
         string backup = null;
+        PwEntry destination = null;
         try
         {
-            bool removable;
-            Vault.Ready(db, out removable);
-            using (var wizard = new Wizard(db, removable))
+            if (db == null || !db.IsOpen)
+                throw new Refusal(I18n.T("Bitte zuerst eine Datenbank öffnen.", "Open a database first."));
+            bool removable = false;
+            if (mode != Flow.Health)
+                Vault.Ready(db, out removable);
+            using (var wizard = new Wizard(db, removable, mode, target))
             {
-                wizard.StillActive = () => host != null && host.Database == db && db.IsOpen;
+                wizard.StillActive = () =>
+                    host != null && host.Database == db && db.IsOpen && (target == null || target == CurrentTarget());
+                if (source != null)
+                    wizard.Shown += delegate
+                    {
+                        wizard.BeginInvoke((Action)delegate {
+                            if (!wizard.IsDisposed && wizard.StillActive())
+                                wizard.StartWith(source);
+                        });
+                    };
                 GlobalWindowManager.AddWindow(wizard, wizard);
                 try
                 {
                     wizard.ShowDialog(host.MainWindow);
-                    if (wizard.Applied) backup = wizard.BackupPath;
+                    if (wizard.Applied)
+                        backup = wizard.BackupPath;
+                    destination = wizard.Destination;
                 }
                 finally
                 {
                     GlobalWindowManager.RemoveWindow(wizard);
                 }
             }
+            if (host == null || host.Database != db || !db.IsOpen)
+                return;
+            if (destination != null && Live.Belongs(db, destination))
+            {
+                host.MainWindow.UpdateUI(false, null, true, destination.ParentGroup, true, null, false);
+                var sel = new KeePassLib.Collections.PwObjectList<PwEntry>();
+                sel.Add(destination);
+                host.MainWindow.SelectEntries(sel, true, true);
+                host.MainWindow.EnsureVisibleEntry(destination.Uuid);
+            }
             if (backup != null)
             {
                 host.MainWindow.UpdateUI(false, null, false, null, true, null, true);
-                MessageBox.Show(host.MainWindow, I18n.T("Auswahl übernommen. Jetzt mit Strg+S speichern.\n",
-                        "Selection applied. Press Ctrl+S to save now.\n") +
-                    I18n.T("Am Handy alle Konten behalten.\n\nSicherung: ", "Keep all accounts on your phone.\n\nBackup: ") + backup, "OTP Bridge");
+                MessageBox.Show(host.MainWindow,
+                                I18n.T("Auswahl übernommen. Jetzt mit Strg+S speichern.\n",
+                                       "Selection applied. Press Ctrl+S to save now.\n") +
+                                    I18n.T("Am Handy alle Konten behalten.\n\nSicherung: ",
+                                           "Keep all accounts on your phone.\n\nBackup: ") +
+                                    backup,
+                                "OTP Bridge");
             }
         }
         catch (Refusal ex)
@@ -149,16 +366,17 @@ public sealed class OtpBridgeExt : Plugin
         }
         catch (System.IO.IOException)
         {
-            MessageBox.Show(host.MainWindow, I18n.T("Laufwerk nicht lesbar. Bitte Verbindung und Dateistatus prüfen.",
-                    "Cannot read the drive. Check the connection and file status."), "OTP Bridge");
+            MessageBox.Show(host.MainWindow,
+                            I18n.T("Laufwerk nicht lesbar. Bitte Verbindung und Dateistatus prüfen.",
+                                   "Cannot read the drive. Check the connection and file status."),
+                            "OTP Bridge");
         }
         catch (Exception)
         {
-            MessageBox.Show(
-                host.MainWindow,
-                I18n.T("Bitte Datenbankstatus und Plugin-Dateien prüfen. Keine automatische Speicherung.",
-                        "Check the database status and plugin files. Changes are not saved automatically."),
-                "OTP Bridge");
+            MessageBox.Show(host.MainWindow,
+                            I18n.T("Bitte Datenbankstatus und Plugin-Dateien prüfen. Keine automatische Speicherung.",
+                                   "Check the database status and plugin files. Changes are not saved automatically."),
+                            "OTP Bridge");
         }
     }
 }

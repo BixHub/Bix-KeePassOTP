@@ -23,6 +23,31 @@ internal sealed class Camera : IDisposable
     internal int Width { get; private set; }
     internal int Height { get; private set; }
     internal bool Possible { get; private set; }
+    internal string Advice { get; private set; }
+    // Describe the centre of the reduced guide, not the cause or the QR's focus.
+    static string Hint(Bitmap guide, bool possible)
+    {
+        int sum = 0, count = 0, low = 255, high = 0;
+        int x0 = guide.Width / 4, y0 = guide.Height / 4;
+        for (int y = y0; y < guide.Height - y0; ++y)
+            for (int x = x0; x < guide.Width - x0; ++x)
+            {
+                var c = guide.GetPixel(x, y);
+                int level = (299 * c.R + 587 * c.G + 114 * c.B) / 1000;
+                low = Math.Min(low, level);
+                high = Math.Max(high, level);
+                sum += level;
+                ++count;
+            }
+        if (sum < 45 * count)
+            return I18n.T("Mitte dunkel. Helligkeit erhöhen.", "Dark centre. Increase brightness.");
+        if (sum > 225 * count)
+            return I18n.T("Mitte sehr hell. Reflexionen prüfen.", "Very bright centre. Check for reflections.");
+        if (high - low < 40)
+            return I18n.T("Wenig Kontrast in der Mitte. Code zentrieren.", "Low central contrast. Centre the code.");
+        return possible ? I18n.T("Ruhig halten, Rand frei lassen.", "Hold still and leave a clear margin.")
+                        : I18n.T("Code mittig halten, Abstand ändern.", "Centre the code and vary the distance.");
+    }
     internal void Start(string moniker, bool fullHD)
     {
         video = new VideoCaptureDevice(moniker);
@@ -45,8 +70,9 @@ internal sealed class Camera : IDisposable
     }
     void Failed(object sender, VideoSourceErrorEventArgs e)
     {
-        Send(null, null, I18n.T("Kamera nicht verfügbar. Freigabe und andere Kamera-Apps prüfen.",
-                "Camera unavailable. Check permissions and other camera apps."));
+        Send(null, null,
+             I18n.T("Kamera nicht verfügbar. Freigabe und andere Kamera-Apps prüfen.",
+                    "Camera unavailable. Check permissions and other camera apps."));
     }
     void Frame(object sender, NewFrameEventArgs e)
     {
@@ -59,15 +85,18 @@ internal sealed class Camera : IDisposable
         string error = null;
         try
         {
+            Advice = null;
             var f = e.Frame;
             if (f.Width > 4096 || f.Height > 2160)
-                throw new Refusal(I18n.T("Bitte eine Kamera mit geringerer Auflösung verwenden.", "Use a camera with a lower resolution."));
+                throw new Refusal(I18n.T("Bitte eine Kamera mit geringerer Auflösung verwenden.",
+                                         "Use a camera with a lower resolution."));
             Width = f.Width;
             Height = f.Height;
             guide = new Bitmap(f, 32, Math.Max(1, Math.Min(24, (int)Math.Round(32.0 * Height / Width))));
             bool possible;
             page = Decoder.Frame(f, out possible);
             Possible = possible;
+            Advice = page == null ? Hint(guide, possible) : null;
         }
         catch (Refusal ex)
         {
@@ -75,7 +104,8 @@ internal sealed class Camera : IDisposable
         }
         catch (Exception)
         {
-            error = I18n.T("Kamerabild nicht lesbar. Bitte erneut versuchen.", "Could not read the camera frame. Try again.");
+            error = I18n.T("Kamerabild nicht lesbar. Bitte erneut versuchen.",
+                           "Could not read the camera frame. Try again.");
         }
         Send(guide, page, error);
     }

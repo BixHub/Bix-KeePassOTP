@@ -7,10 +7,10 @@ using System.Text;
 using KeePassLib.Security;
 using System.Runtime.CompilerServices;
 [assembly:InternalsVisibleTo("BridgeTests")]
-[assembly:System.Reflection.AssemblyTitle("KeePass OTP Bridge")]
-[assembly:System.Reflection.AssemblyVersion("2.0.1.0")]
-[assembly:System.Reflection.AssemblyFileVersion("2.0.1.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("2.0.1")]
+[assembly:System.Reflection.AssemblyTitle("KeePassOtpBridge")]
+[assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("2.1.0-preview.1")]
 namespace OtpBridge
 {
 internal sealed class Refusal : Exception
@@ -28,7 +28,7 @@ internal sealed class Refusal : Exception
 internal sealed class Account
 {
     internal string Issuer, Name, Algorithm;
-    internal int Length;
+    internal int Length, Period = 30;
     internal ProtectedString Key;
     internal string Label
     {
@@ -57,6 +57,10 @@ internal sealed class Batch
         get {
             return Count == 0 ? 0 : pages.Values.First().Total;
         }
+    }
+    internal string Missing
+    {
+        get { return String.Join(", ", Enumerable.Range(1,Total).Where(i=>!pages.ContainsKey(i-1))); }
     }
     internal bool Complete
     {

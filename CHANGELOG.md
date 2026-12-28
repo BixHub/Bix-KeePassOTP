@@ -1,3 +1,10 @@
+# KeePassOtpBridge 2.1.0-preview.1
+
+- One bilingual workflow for camera, selected screen region, file drop, file picker and masked manual entry. Added bounded plaintext Aegis and 2FAS import.
+- Compare a source again after reopening, inspect duplicate keys and conflicting settings, find entries or convert supported legacy fields after explicit review.
+- Added 7-digit TOTP, custom periods and optional Smart Copy. Kept native fields, verified pre-change snapshots and manual saving.
+- Preview: synthetic offline tests only. Windows hardware, mixed monitor scaling and mobile clients need separate validation.
+
 # KeePassOtpBridge 2.0.1
 
 - Accept ready Windows fixed and removable drives for KDBX imports without checking the provider, volume label or file system. Network drives and UNC paths remain unsupported.
