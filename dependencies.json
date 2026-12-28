@@ -1,0 +1,34 @@
+{
+  "aforge": {
+    "url": "https://api.nuget.org/v3-flatcontainer/aforge/2.2.5/aforge.2.2.5.nupkg",
+    "sha256": "0795462abcfff94e1347cc8500a82edfaa6e0367a8fc11d1a854949764b47861"
+  },
+  "aforge.video": {
+    "url": "https://api.nuget.org/v3-flatcontainer/aforge.video/2.2.5/aforge.video.2.2.5.nupkg",
+    "sha256": "d6adfef653e8469b0fdb4eed54501185b11788bd2e952ee3c1223b18d95a7c5e"
+  },
+  "aforge.video.directshow": {
+    "url": "https://api.nuget.org/v3-flatcontainer/aforge.video.directshow/2.2.5/aforge.video.directshow.2.2.5.nupkg",
+    "sha256": "0049bcf3e448689c238ae60522fa13956a58ad67a086a18af414b2d36939acec"
+  },
+  "cecil": {
+    "url": "https://api.nuget.org/v3-flatcontainer/mono.cecil/0.11.5/mono.cecil.0.11.5.nupkg",
+    "sha256": "9cf1706f35b4f209c28da7417608bed7a307621b0f0179c52258af78bc4668d0"
+  },
+  "kp": {
+    "url": "https://downloads.sourceforge.net/project/keepass/KeePass%202.x/2.61/KeePass-2.61.zip",
+    "sha256": "bd8fe3e19198ff18daa4d338d008b582e1bf1b00742ba81783fac5dd4877cfd9"
+  },
+  "microsoft.net.compilers.toolset": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/4.8.0/microsoft.net.compilers.toolset.4.8.0.nupkg",
+    "sha256": "37333f4f1e2ce55e621355d6da651dc23d4cb5f94a8f76b9478816e87f110ad9"
+  },
+  "net48": {
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.netframework.referenceassemblies.net48/1.0.3/microsoft.netframework.referenceassemblies.net48.1.0.3.nupkg",
+    "sha256": "8a7e348538e7eb91351696911689f49e3d4f63f8bab517432bbe159b8b1104a2"
+  },
+  "zxing.net": {
+    "url": "https://api.nuget.org/v3-flatcontainer/zxing.net/0.16.11/zxing.net.0.16.11.nupkg",
+    "sha256": "7d39234d668e558b3d374d18116ed57021d7c0df482801f1e1db4f1db9314ec3"
+  }
+}

@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Diagnostics;
+using KeePass.UI;
+using KeePass.App;
+using KeePassLib;
+namespace OtpBridge
+{
+internal sealed class Display : Form, IGwmWindow
+{
+    readonly PwDatabase db;
+    readonly PwEntry target;
+    readonly Func<bool> valid;
+    readonly bool setup;
+    readonly int seconds;
+    readonly Timer timer=new Timer { Interval=200 };
+    readonly Stopwatch clock=new Stopwatch();
+    readonly PictureBox image=new PictureBox{Name="qr",SizeMode=PictureBoxSizeMode.Zoom,Visible=false,BackColor=Color.White};
+    readonly Label title=TextLine("account"), digits=TextLine("digits"), note=TextLine("note"), status=TextLine("status");
+    readonly Button reveal=new Button{Name="reveal",Text=I18n.T("Einrichtungs-QR anzeigen", "Show setup QR code")};
+    readonly Button copy=new Button{Name="copy",Text=I18n.T("Code kopieren", "Copy code")};
+    readonly ProgressBar life=new ProgressBar{Minimum=0,Maximum=30};
+    static readonly Color Ink=Color.FromArgb(24,43,61),Teal=Color.FromArgb(0,102,100);
+    public bool CanCloseWithoutDataLoss {get{return true;}}
+    static Label TextLine(string name) {return new Label{Name=name,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleCenter,UseMnemonic=false};}
+    void Place(Control c,int x,int y,int w,int h) {c.SetBounds(x,y,w,h);Controls.Add(c);}
+    internal Display(PwDatabase db,PwEntry entry,bool setup,Func<bool> valid,Action onCopy,int seconds)
+    {
+        this.db=db;target=entry;this.setup=setup;this.valid=valid;this.seconds=seconds;
+        Text=setup?I18n.T("OTP Bridge  /  Zweites Gerät", "OTP Bridge  /  Second device"):I18n.T("OTP Bridge  /  Aktueller Code", "OTP Bridge  /  Current code");
+        AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
+        StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
+        ShowInTaskbar=false;MinimizeBox=MaximizeBox=false;AutoScroll=true;
+        Font=new Font("Segoe UI",10);ForeColor=Ink;BackColor=Color.White;
+        ClientSize=new Size(508,setup?596:296);
+        title.Text=Live.Label(entry,"Title","KeePass")+"   ·   "+Live.Label(entry,"UserName",I18n.T("Konto", "Account"));
+        title.Font=new Font(Font,FontStyle.Bold);Place(title,16,10,476,34);
+        int bottom=setup?538:238;
+        Place(status,12,bottom-41,484,34);status.ForeColor=Teal;
+        Place(digits,10,51,488,100);digits.Font=new Font(Font.FontFamily,39,FontStyle.Bold);digits.ForeColor=Teal;
+        Place(life,55,164,398,8);life.Visible=digits.Visible=!setup;
+        Place(image,50,78,408,408);
+        Place(note,20,73,468,159);note.Visible=setup;note.BackColor=Color.FromArgb(255,244,218);
+        note.Text=I18n.T("Dieser QR-Code enthält den dauerhaften Schlüssel.\r\nNur mit deinem eigenen Gerät scannen.\r\n\r\nBeide Apps erzeugen danach dieselben Codes.\r\nKein separates Gerät beim Anbieter.\r\nBildschirmfreigabe vorher beenden.",
+                "This QR code contains the permanent secret key.\r\nScan it only with your own device.\r\n\r\nBoth apps will generate the same codes.\r\nThe service will not register a separate device.\r\nStop sharing your screen first.");
+        Place(reveal,98,257,312,48);reveal.Visible=setup;
+        Place(copy,222,bottom,266,40);copy.Visible=!setup;copy.Enabled=AppPolicy.Current.CopyToClipboard;
+        foreach(var button in new[]{reveal,copy}) {button.FlatStyle=FlatStyle.Flat;button.BackColor=Teal;button.ForeColor=Color.White;}
+        var close=new Button {Text=I18n.T("Schließen", "Close"),Name="closeView",DialogResult=DialogResult.Cancel};
+        Place(close,20,bottom,150,40);CancelButton=close;ActiveControl=close;
+        close.Click+=delegate {Close();};
+        copy.Click+=delegate {if(!setup && Safe() && AppPolicy.Current.CopyToClipboard)onCopy();};
+        reveal.Click+=delegate {Reveal();};
+        Shown+=delegate {clock.Start();timer.Start();Pulse();};
+        timer.Tick+=delegate {Pulse();};
+        Deactivate+=delegate {if(Visible && !Disposing && !IsDisposed)Close();};
+        FormClosing+=delegate {ClearView();};
+    }
+    bool Safe()
+    {
+        return valid() && Live.Belongs(db,target) && Live.Supported(target) &&
+               AppPolicy.Current.UnhidePasswords && (!setup || Live.RevealAllowed);
+    }
+    void Reveal()
+    {
+        if(!setup || !Safe() || image.Image!=null || clock.Elapsed.TotalSeconds>=seconds) {Close();return;}
+        try {
+            image.Image=Live.Qr(db,target);note.Visible=reveal.Visible=false;
+            note.Text=I18n.T("Google Authenticator:  +  →  QR-Code scannen",
+                    "Google Authenticator:  +  →  Scan a QR code");note.Top=title.Bottom;note.Height=image.Top-title.Bottom;
+            note.BackColor=Color.White;note.ForeColor=Teal;note.Visible=image.Visible=true;
+            clock.Restart();Pulse();
+        } catch(Exception) {ClearView();Close();MessageBox.Show(I18n.T("Einrichtungs-QR nicht verfügbar. TOTP-Einstellungen prüfen.",
+                "Setup QR code unavailable. Check your TOTP settings."),"OTP Bridge");}
+    }
+    internal void Pulse()
+    {
+        if(IsDisposed || !Visible) return;
+        int rest=seconds-(int)clock.Elapsed.TotalSeconds;
+        if(rest<=0 || !Safe()){Close();return;}
+        if(setup)status.Text=(image.Image==null ? I18n.T("Noch kein QR sichtbar.   ", "QR code not yet visible.   ") :
+            I18n.T("Nur scannen, nicht speichern.   ", "Scan only. Do not save.   ")) +
+            I18n.T("Schließt in ", "Closes in ")+rest+" s";
+        else {
+            var code=Live.Code(db,target);if(code.Length==0){Close();return;}
+            int left=Live.Remaining(Live.Now);digits.Text=Live.Format(code);life.Value=left;
+            digits.ForeColor=left<=5?Color.Firebrick:Teal;
+            status.Text=I18n.T("Neuer Code in ", "New code in ")+left+I18n.T(" s     ·     Schließt in ", " s     ·     Closes in ")+rest+" s";
+        }
+    }
+    void ClearView() {timer.Stop();var old=image.Image;image.Image=null;if(old!=null)old.Dispose();digits.Text="";}
+    protected override void Dispose(bool disposing) {if(disposing && !IsDisposed){ClearView();timer.Dispose();}base.Dispose(disposing);}
+}
+}
