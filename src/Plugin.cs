@@ -119,8 +119,9 @@ public sealed class OtpBridgeExt : Plugin
         string backup = null;
         try
         {
-            Vault.Ready(db);
-            using (var wizard = new Wizard(db))
+            bool removable;
+            Vault.Ready(db, out removable);
+            using (var wizard = new Wizard(db, removable))
             {
                 wizard.StillActive = () => host != null && host.Database == db && db.IsOpen;
                 GlobalWindowManager.AddWindow(wizard, wizard);
@@ -148,8 +149,8 @@ public sealed class OtpBridgeExt : Plugin
         }
         catch (System.IO.IOException)
         {
-            MessageBox.Show(host.MainWindow, I18n.T("Laufwerk nicht lesbar. Bitte pCloud und Dateistatus prüfen.",
-                    "Cannot read the drive. Check pCloud and the file status."), "OTP Bridge");
+            MessageBox.Show(host.MainWindow, I18n.T("Laufwerk nicht lesbar. Bitte Verbindung und Dateistatus prüfen.",
+                    "Cannot read the drive. Check the connection and file status."), "OTP Bridge");
         }
         catch (Exception)
         {

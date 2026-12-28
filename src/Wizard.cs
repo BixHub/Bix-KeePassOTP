@@ -12,6 +12,7 @@ internal sealed partial class Wizard : Form, IGwmWindow
 {
     readonly PwDatabase db;
     readonly string initialPath;
+    readonly bool removable;
     readonly byte[] initialHash;
     readonly PwGroup initialRoot;
     readonly Label count = L("");
@@ -98,8 +99,9 @@ internal sealed partial class Wizard : Form, IGwmWindow
         c.IntegralHeight = false;
         c.DropDownHeight = 280;
     }
-    internal Wizard(PwDatabase database)
+    internal Wizard(PwDatabase database, bool removable = false)
     {
+        this.removable = removable;
         db = database;
         initialPath = db.IOConnectionInfo.Path;
         initialRoot = db.RootGroup;
@@ -212,9 +214,9 @@ internal sealed partial class Wizard : Form, IGwmWindow
         summary.ScrollBars = ScrollBars.Vertical;
         summary.Bounds = new Rectangle(4, 43, 856, 352);
         review.Controls.Add(summary);
-        var explain = L(Vault.IsCloud(initialPath)
-                        ? I18n.T(@"pCloud erst synchronisieren, nicht parallel bearbeiten. Sicherung unter %LOCALAPPDATA%\OtpBridge\Backups. Mit Strg+S speichern, dann Sync abwarten.",
-                                 @"Sync pCloud first. Do not edit in parallel. Backup: %LOCALAPPDATA%\OtpBridge\Backups. Save with Ctrl+S, then wait for sync.")
+        var explain = L(removable
+                        ? I18n.T(@"Verschlüsselte Sicherung bleibt auf diesem PC: %LOCALAPPDATA%\OtpBridge\Backups. Mit Strg+S speichern. Bei Cloud-Laufwerken vor und nach dem Import den Abgleich abwarten.",
+                                 @"An encrypted backup stays on this PC: %LOCALAPPDATA%\OtpBridge\Backups. Save with Ctrl+S. For cloud storage, wait for sync before import and after saving.")
                         : I18n.T("Vor der Übernahme wird eine verschlüsselte Kopie im selben Ordner geprüft. ",
                                 "Before import, an encrypted copy is verified in the same folder. ") +
                         I18n.T("Danach in KeePass mit Strg+S speichern. Nicht angehakte Konten bleiben unverändert.",
@@ -566,9 +568,9 @@ internal sealed partial class Wizard : Form, IGwmWindow
         pending = plan;
         var lines = new System.Text.StringBuilder();
         lines.AppendLine(I18n.T("Datenbank: ", "Database: ") + initialPath);
-        if (Vault.IsCloud(initialPath))
-            lines.AppendLine(I18n.T("pCloud: Die verschlüsselte Datenbank mit den OTPs kann nach dem Speichern synchronisiert werden.",
-                                    "pCloud may sync the encrypted database including your OTPs after you save."));
+        if (removable)
+            lines.AppendLine(I18n.T("Wechsellaufwerk: Bis zum Speichern verbunden lassen. Nicht parallel bearbeiten.",
+                                    "Removable drive: Keep connected until saved. Do not edit in parallel."));
         lines.AppendFormat(I18n.T("{0} ergänzen   /   {1} neu   /   {2} ausgelassen",
                 "{0} to update   /   {1} new   /   {2} skipped"), plan.Count(c => !c.Create),
                            plan.Count(c => c.Create), picks.Count - plan.Length).AppendLine();
@@ -618,7 +620,7 @@ internal sealed partial class Wizard : Form, IGwmWindow
                             db.RootGroup == initialRoot && initialHash != null && db.HashOfFileOnDisk != null &&
                             initialHash.SequenceEqual(db.HashOfFileOnDisk) && initialPath == db.IOConnectionInfo.Path,
                             I18n.T("Auswahl oder Datenbank geändert. Bitte nochmals prüfen.", "The selection or database has changed. Review it again."));
-            BackupPath = Vault.Apply(db, pending);
+            BackupPath = Vault.Apply(db, pending, removable);
         }
         catch (Refusal ex)
         {

@@ -86,16 +86,15 @@ internal static class Vault
         var hits = entries.Where(e => User(a, e) && Service(a, e)).Take(2).ToList();
         return hits.Count == 1 && !HasOtp(hits[0]) ? hits[0] : null;
     }
-    internal static bool Allowed(string root, DriveType type, bool ready, string label, string format)
+    internal static bool Allowed(string root, DriveType type, bool ready)
     {
         if (!ready) return false;
         if (String.IsNullOrEmpty(root) || root.Length != 3 || !Regex.IsMatch(root, @"^[A-Za-z]:\\$")) return false;
-        if (type == DriveType.Fixed) return true;
-        return type == DriveType.Removable && String.Equals(label, "pCloud Drive", StringComparison.OrdinalIgnoreCase)
-               && String.Equals(format, "exFAT", StringComparison.OrdinalIgnoreCase);
+        return type == DriveType.Fixed || type == DriveType.Removable;
     }
-    internal static string Ready(PwDatabase db)
+    internal static string Ready(PwDatabase db, out bool removable)
     {
+        removable = false;
         Refusal.Require(db != null && db.IsOpen && !db.Modified && db.HashOfFileOnDisk != null,
                         I18n.T("Bitte die geöffnete Datenbank zuerst in KeePass speichern.", "Please save the open database in KeePass first."));
         string path = db.IOConnectionInfo.Path;
@@ -108,19 +107,13 @@ internal static class Vault
         if (Path.DirectorySeparatorChar == '\\')
         {
             var drive = new DriveInfo(Path.GetPathRoot(path));
-            bool ready = drive.IsReady;
-            bool inspect = ready && drive.DriveType == DriveType.Removable;
-            Refusal.Require(Allowed(drive.Name, drive.DriveType, ready,
-                            inspect ? drive.VolumeLabel : "", inspect ? drive.DriveFormat : ""),
-                            I18n.T("Lokale Festplatte oder verbundenes pCloud Drive erforderlich.", "A local fixed drive or a connected pCloud Drive is required."));
+            var type = drive.DriveType;
+            Refusal.Require(Allowed(drive.Name, type, drive.IsReady),
+                            I18n.T("Bitte ein verfügbares Fest- oder Wechsellaufwerk verwenden.", "Use a ready fixed or removable drive."));
+            removable = type == DriveType.Removable;
         }
         NoLinks(path);
         return path;
-    }
-    internal static bool IsCloud(string path)
-    {
-        if (Path.DirectorySeparatorChar != '\\' || String.IsNullOrEmpty(path)) return false;
-        return new DriveInfo(Path.GetPathRoot(path)).DriveType == DriveType.Removable;
     }
     static void NoLinks(string path)
     {
@@ -136,7 +129,7 @@ internal static class Vault
         var dir = Path.GetFullPath(localAppData);
         if (Path.DirectorySeparatorChar == '\\')
             Refusal.Require(new DriveInfo(Path.GetPathRoot(dir)).DriveType == DriveType.Fixed,
-                            I18n.T("Für pCloud ist ein Sicherungsordner auf einer lokalen Festplatte erforderlich.", "pCloud requires a backup folder on a local fixed drive."));
+                            I18n.T("Für Wechsellaufwerke muss die Sicherung auf einer lokalen Festplatte liegen.", "Removable drives require a backup folder on a local fixed drive."));
         NoLinks(dir);
         foreach (var part in new[] { "OtpBridge", "Backups" })
         {
@@ -154,12 +147,12 @@ internal static class Vault
             return sha.ComputeHash(file).SequenceEqual(expected);
         }
     }
-    internal static string Snapshot(string path, FileStream input, byte[] expected, string localAppData, bool cloud)
+    internal static string Snapshot(string path, FileStream input, byte[] expected, string localAppData, bool removable)
     {
         Refusal.Require(Same(input, expected),
                         I18n.T("Datei geändert. Bitte in KeePass neu abgleichen und erneut prüfen.", "File changed. Synchronize in KeePass, then review again."));
-        string name = Path.Combine(cloud ? LocalBackups(localAppData) : Path.GetDirectoryName(path),
-                                   (cloud ? "pCloud" : Path.GetFileNameWithoutExtension(path)) + ".vor-OTP-" +
+        string name = Path.Combine(removable ? LocalBackups(localAppData) : Path.GetDirectoryName(path),
+                                   (removable ? "Removable" : Path.GetFileNameWithoutExtension(path)) + ".vor-OTP-" +
                                        DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" +
                                        Guid.NewGuid().ToString("N").Substring(0, 8) + ".kdbx");
         using (var backup = new FileStream(name, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
@@ -170,7 +163,7 @@ internal static class Vault
             backup.Flush(true);
             Refusal.Require(Same(backup, expected), I18n.T("Sicherung stimmt nicht überein. Abbruch.", "Backup mismatch. Import cancelled."));
         }
-        if (cloud)
+        if (removable)
         {
             using (var verify = File.OpenRead(name))
                 Refusal.Require(Same(verify, expected), I18n.T("Lokale Sicherung nicht lesbar oder verändert.", "Local backup unreadable or changed."));
@@ -198,9 +191,12 @@ internal static class Vault
         return e;
     }
     // Single UI thread, no event pump during preflight, backup and staging. No database save here.
-    internal static string Apply(PwDatabase db, IList<Choice> choices)
+    internal static string Apply(PwDatabase db, IList<Choice> choices, bool reviewedRemovable)
     {
-        var path = Ready(db);
+        bool removable;
+        var path = Ready(db, out removable);
+        Refusal.Require(removable == reviewedRemovable,
+                        I18n.T("Laufwerkstyp geändert. Import neu starten.", "Drive type changed. Restart the import."));
         var entries = new HashSet<PwEntry>(Entries(db));
         var targets = new HashSet<string>();
         var accounts = new HashSet<Account>();
@@ -221,9 +217,11 @@ internal static class Vault
         using (var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             string backup = Snapshot(path, hold, db.HashOfFileOnDisk,
-                                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), IsCloud(path));
+                                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), removable);
             {
-                Refusal.Require(Ready(db) == path, I18n.T("Laufwerk oder Datenbank geändert.", "Drive or database changed."));
+                bool currentRemovable;
+                Refusal.Require(Ready(db, out currentRemovable) == path && currentRemovable == removable,
+                                I18n.T("Laufwerk oder Datenbank geändert.", "Drive or database changed."));
                 using (var again = File.OpenRead(path))
                     Refusal.Require(Same(again, db.HashOfFileOnDisk),
                                     I18n.T("Datei wurde verändert. Bitte erst synchronisieren.", "File changed. Synchronize first."));

@@ -165,7 +165,7 @@ partial class Tests
             if(g==work) e.Strings.Set("otp",new ProtectedString(true,"reserved"));
         }
         db.Save(null);
-        using(var w=new Wizard(db)) {
+        using(var w=new Wizard(db, true)) {
             w.Show(); Application.DoEvents();
             w.Received(Decoder.Parse(Fixture.Page(0,1,7,Fixture.Item("Orion","alex@example.invalid"))));
             Application.DoEvents();
@@ -189,7 +189,10 @@ partial class Tests
             Check(list.SelectedItems.Count==1 && list.SelectedItems[0].SubItems[2].Text.Contains("Cloud"),"current destination highlighted on reopen");
             q.Text="Privat"; Application.DoEvents(); Press(w,"cancelPicker");
             Check(rows.Items[0].Checked && rows.Items[0].SubItems[4].Text.Contains("Cloud") && w.ReadyToCommit,"cancel search leaves the selected destination and consent unchanged");
-            Press(w,"review");var summary=Find<TextBox>(w,"summary").Text;
+            Press(w,"review");var reviewText=Find<TextBox>(w,"summary");var summary=reviewText.Text;
+            Check(summary.Contains("Wechsellaufwerk") && reviewText.Parent.Controls.OfType<Label>().Any(l =>
+                  l.Visible && l.Text.Contains(@"%LOCALAPPDATA%\OtpBridge\Backups")),
+                  "removable review discloses persistent local backup before confirmation");
             Check(summary.Contains("Ordner:") && summary.Contains("Cloud") && !summary.Contains("notforsearch") && !summary.Contains("#"),"review uses labeled lines, no UUID clutter or private query");
             Press(w,"discard");
         }
@@ -435,22 +438,22 @@ partial class Tests
         var bridge = new OtpBridgeExt();
         locale.CurrentUICulture = new System.Globalization.CultureInfo("en-US");
         Check(bridge.GetMenuItem(PluginMenuType.Main).Text.ToLowerInvariant().Contains("import qr"), "English import menu");
-        try { Vault.Ready(null); throw new Exception("No vault accepted"); }
+        bool removable;
+        try { Vault.Ready(null, out removable); throw new Exception("No vault accepted"); }
         catch(Refusal ex) { Check(ex.Message.Contains("save"), "English save warning"); }
         locale.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
         Check(bridge.GetMenuItem(PluginMenuType.Main).Text.Contains("importieren"), "German import menu");
-        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,0,0,0), "plugin release version");
-        Check(Vault.Allowed(@"P:\", DriveType.Removable, true, "pCloud Drive", "exFAT"),
-              "drive P: pCloud Drive removable exFAT accepted");
-        Check(Vault.Allowed(@"p:\", DriveType.Removable, true, "PCLOUD DRIVE", "exfat"), "case insensitive pCloud drive");
-        Check(!Vault.Allowed(@"P:\", DriveType.Removable, false, "pCloud Drive", "exFAT"), "offline drive refused");
-        Check(!Vault.Allowed(@"P:\", DriveType.Removable, true, "USB", "exFAT"), "different medium on P refused");
-        Check(!Vault.Allowed(@"P:\", DriveType.Removable, true, "pCloud Drive", "NTFS"), "wrong mounted format refused");
-        Check(Vault.Allowed(@"E:\", DriveType.Removable, true, "pCloud Drive", "exFAT"), "pCloud accepted on a different drive letter");
-        Check(!Vault.Allowed(@"P:\", DriveType.Network, true, "pCloud Drive", "exFAT"), "mapped network drive refused");
-        Check(Vault.Allowed(@"C:\", DriveType.Fixed, true, "", ""), "existing fixed drive support");
-        Check(!Vault.Allowed(@"E:\", DriveType.Removable, true, "USB", "exFAT"), "generic removable refused on any letter");
-        Check(Vault.Allowed(@"P:\", DriveType.Fixed, true, "", ""), "a fixed disk may use any letter");
+        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,0,1,0), "plugin release version");
+        Check(Vault.Allowed(@"F:\", DriveType.Removable, true), "ready removable drive accepted without label or format");
+        Check(Vault.Allowed(@"z:\", DriveType.Removable, true), "lowercase removable drive letter accepted");
+        Check(Vault.Allowed(@"C:\", DriveType.Fixed, true), "existing fixed drive support");
+        Check(Vault.Allowed(@"P:\", DriveType.Fixed, true), "a fixed disk may use any letter");
+        Check(!Vault.Allowed(@"F:\", DriveType.Removable, false), "offline removable refused");
+        Check(!Vault.Allowed(@"C:\", DriveType.Fixed, false), "offline fixed refused");
+        foreach (var kind in new[] {DriveType.Network, DriveType.NoRootDirectory, DriveType.Unknown, DriveType.CDRom, DriveType.Ram})
+            Check(!Vault.Allowed(@"Z:\", kind, true), "unsupported drive refused: " + kind);
+        foreach (var root in new[] {null, "", "F:", @"1:\", @"F:\folder", @"\\server\share\", @"\\?\F:\"})
+            Check(!Vault.Allowed(root, DriveType.Removable, true), "invalid or non-local drive root refused");
         foreach (var name in new[] {"Scanner-dicht.png", "Scanner-invertiert.png", "Scanner-HD.png"})
         using (var image = new Bitmap(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, name)))
         {
@@ -614,6 +617,7 @@ partial class Tests
             copy = Vault.Snapshot(file, stream, db.HashOfFileOnDisk, isolatedLocal, true);
             Check(Path.GetDirectoryName(copy) == Path.Combine(isolatedLocal, "OtpBridge", "Backups"),
                   "mounted snapshot goes to local app data, not the source folder");
+            Check(Path.GetFileName(copy).StartsWith("Removable.vor-OTP-", StringComparison.Ordinal), "generic removable backup name");
             Check(!Path.GetFileName(copy).Contains("Example") && File.ReadAllBytes(copy).SequenceEqual(original),
                   "opaque encrypted backup verified byte for byte");
             var copyDb = new PwDatabase();
@@ -680,18 +684,20 @@ partial class Tests
             Check(!db.Modified, "production dialog cancellation is a no-op");
         }
         var p = new Choice(demo[0], atlas, false);
-        Reject(() => Vault.Apply(db, new[] { p, new Choice(demo[1], second, false) }),
+        Reject(() => Vault.Apply(db, new[] { p }, true), "changed drive type invalidates the reviewed backup destination");
+        Check(!db.Modified && !Vault.HasOtp(atlas), "drive type conflict leaves the database unchanged");
+        Reject(() => Vault.Apply(db, new[] { p, new Choice(demo[1], second, false) }, false),
                "existing OTP blocks whole batch");
-        Reject(() => Vault.Apply(db, new[] { p, new Choice(demo[1], atlas, false) }),
+        Reject(() => Vault.Apply(db, new[] { p, new Choice(demo[1], atlas, false) }, false),
                "two accounts cannot target one entry");
         Check(!db.Modified && !Vault.HasOtp(atlas), "no partial update on conflict");
         db.Modified = true;
-        Reject(() => Vault.Apply(db, new[] { p }), "dirty DB blocked");
+        Reject(() => Vault.Apply(db, new[] { p }, false), "dirty DB blocked");
         db.Modified = false;
         using (var a = File.Open(file, FileMode.Append)) a.WriteByte(1);
-        Reject(() => Vault.Apply(db, new[] { p }), "disk change blocks import");
+        Reject(() => Vault.Apply(db, new[] { p }, false), "disk change blocks import");
         File.WriteAllBytes(file, original);
-        string backup = Vault.Apply(db, new[] { p, new Choice(demo[1], null, true) });
+        string backup = Vault.Apply(db, new[] { p, new Choice(demo[1], null, true) }, false);
         Check(db.Modified && File.ReadAllBytes(file).SequenceEqual(original),
               "staged only, main file untouched");
         Check(backup != file && File.ReadAllBytes(backup).SequenceEqual(original),

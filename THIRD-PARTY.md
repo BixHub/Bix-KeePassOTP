@@ -1,6 +1,6 @@
 # Dependency notices
 
-The plugin is GPL-3.0-or-later. KeePass itself is not included in the release. [KeePass 2.61](https://keepass.info/) is the build/test reference (official portable archive). This project is independent of KeePass, Google and pCloud.
+The plugin is GPL-3.0-or-later. KeePass itself is not included in the release. [KeePass 2.61](https://keepass.info/) is the build/test reference (official portable archive). This project is independent of KeePass, Google and storage providers.
 
 ## Distributed without modification
 

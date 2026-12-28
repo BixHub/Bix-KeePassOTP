@@ -73,7 +73,7 @@ internal static class Picture
         Valid(!String.IsNullOrEmpty(path) && Path.IsPathRooted(path) && !path.StartsWith(@"\\") && !path.StartsWith("//"));
         path=Path.GetFullPath(path);
         if(Path.DirectorySeparatorChar=='\\') {
-            Valid(path.Length>3 && path[1]==':' && path[2]=='\\' && path.IndexOf(':',2)<0 && !Vault.IsCloud(path));
+            Valid(path.Length>3 && path[1]==':' && path[2]=='\\' && path.IndexOf(':',2)<0);
             Valid(new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Fixed);
         }
         for(string s=path;s!=null;s=Path.GetDirectoryName(s)) Valid((File.GetAttributes(s)&FileAttributes.ReparsePoint)==0);

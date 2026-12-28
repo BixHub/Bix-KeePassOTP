@@ -2,7 +2,7 @@
 
 **Move Google Authenticator accounts into the KeePass entries you already have.** Scan a transfer QR, review suggested matches and choose exactly which entries to update. No CSV, temporary transfer database or online decoder. After saving, the native KeePass TOTP fields work without the plugin.
 
-[Deutsch](README.de.md) · [Download 2.0.0](https://github.com/BixHub/KeePassOtpBridge/releases/tag/v2.0.0) · [Security & recovery](SECURITY.md) · [Build](BUILD.md)
+[Deutsch](README.de.md) · [Download 2.0.1](https://github.com/BixHub/KeePassOtpBridge/releases/tag/v2.0.1) · [Security & recovery](SECURITY.md) · [Build](BUILD.md)
 
 ![Reviewing suggested matches with synthetic accounts](docs/images/mapping-en.png)
 
@@ -10,7 +10,7 @@
 
 Target: KeePass **2.61**, .NET Framework **4.8**. Independent third-party plugin, not KeePassXC or an Android app. English and German follow the Windows UI culture. The DLLs are unsigned and have full access to your unlocked vault. Verify the release and keep an independent backup.
 
-1. Download `KeePassOtpBridge-2.0.0-Windows.zip` from Releases, **not** the GitHub source archive. Compare `Get-FileHash .\KeePassOtpBridge-2.0.0-Windows.zip` with `SHA256SUMS.txt`.
+1. Download `KeePassOtpBridge-2.0.1-Windows.zip` from Releases, **not** the GitHub source archive. Compare `Get-FileHash .\KeePassOtpBridge-2.0.1-Windows.zip` with `SHA256SUMS.txt`.
 2. In KeePass open **Tools → Plugins → Open Folder**. Close KeePass after saving. Extract the archive outside the plugins directory. If upgrading, move your old OtpBridge plugin outside the plugins directory first.
 3. Copy the entire **OtpBridge** folder (all five DLLs) into that plugins directory. Start KeePass and check Tools → Plugins. Do not copy the source, tests or licenses into KeePass.
 
@@ -25,6 +25,6 @@ Target: KeePass **2.61**, .NET Framework **4.8**. Independent third-party plugin
 
 Enable **View → Configure Columns → 2FA** for a live code and countdown. Double-click to copy a fresh code. The entry context menu offers masking, copying, viewing and a separately confirmed, time-limited setup QR. Never share that QR: it duplicates the second factor.
 
-**Limits:** 30-second TOTP, 6 or 8 digits, SHA-1/256/512. No HOTP, custom periods or bulk export. Local fixed disks and a specific pCloud removable-drive profile are supported for KDBX files; no mapped network drives. Read [SECURITY.md](SECURITY.md) for backup locations and sync limitations. Uninstall by closing KeePass and removing the plugin folder; saved fields remain.
+**Limits:** 30-second TOTP, 6 or 8 digits, SHA-1/256/512. No HOTP, custom periods or bulk export. Windows must report the KDBX drive as ready and fixed or removable. The plugin does not filter by volume label or file system. Network drives, UNC paths and reparse points are excluded. On fixed drives the encrypted backup goes beside the database. On removable drives it stays on this PC in `%LOCALAPPDATA%\OtpBridge\Backups`. Keep the drive connected until saving finishes. QR image files still require a fixed drive. Read [SECURITY.md](SECURITY.md) for backup locations and sync limitations. Uninstall by closing KeePass and removing the plugin folder; saved fields remain.
 
 GPL-3.0-or-later · [License](LICENSE) · [Dependencies and attribution](THIRD-PARTY.md)
