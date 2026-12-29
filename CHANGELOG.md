@@ -1,4 +1,4 @@
-# Bix KeePassOTP 2.1.1 (unreleased)
+# Bix KeePassOTP 2.1.1
 
 - Renamed KeePassOtpBridge to Bix KeePassOTP in the plugin list, menus and dialogs. The DLL name, install folder, preferences and backup locations stay the same.
 - Refreshed the English and German walkthroughs with synthetic examples. The last published version under the previous name is 2.1.0.

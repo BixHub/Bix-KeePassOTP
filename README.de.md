@@ -2,9 +2,9 @@
 
 **Übernimm TOTP-Konten aus Google Authenticator in bestehende KeePass-Einträge.** Scanne einen mehrseitigen Export, prüfe die Vorschläge und wähle für jedes Konto das Ziel aus. Nach dem Speichern kann KeePass mit `{TIMEOTP}` auch ohne das Plugin Codes erzeugen.
 
-[English](README.md) · [Windows-Download · v2.1.0](https://github.com/BixHub/Bix-KeePassOTP/releases/tag/v2.1.0) · [Sicherheit und Wiederherstellung](SECURITY.md) · [Build](BUILD.md) · [Änderungen](CHANGELOG.md)
+[English](README.md) · [Windows-Download · v2.1.1](https://github.com/BixHub/Bix-KeePassOTP/releases/tag/v2.1.1) · [Sicherheit und Wiederherstellung](SECURITY.md) · [Build](BUILD.md) · [Änderungen](CHANGELOG.md)
 
-**Neuer Name:** Bix KeePassOTP hieß bisher **KeePassOtpBridge** und ist unabhängig von [KeePassOTP von Rookiestyle](https://github.com/Rookiestyle/KeePassOTP). Die veröffentlichte Version **2.1.0** verwendet noch den bisherigen ZIP-Namen und das Menü **Extras → OTP Bridge**. Die Bilder zeigen den umbenannten Entwicklungsstand mit **Extras → Bix KeePassOTP**. Der Ablauf ist gleich.
+**Neu in 2.1.1:** KeePassOtpBridge heißt jetzt **Bix KeePassOTP**. Menüname und Dokumentation sind neu. Der Ordner `OtpBridge`, die Einstellungen und die Sicherungspfade bleiben gleich. Das Projekt ist unabhängig von [KeePassOTP von Rookiestyle](https://github.com/Rookiestyle/KeePassOTP).
 
 ![Fünf fiktive Konten mit zwei ausgewählten Zuordnungen](docs/images/mapping-de.png)
 
@@ -19,7 +19,7 @@
 
 </details>
 
-## Neu in 2.1.0
+## TOTP-Werkzeuge
 
 - Bildschirmbereich auswählen, lokale Bilder hineinziehen, einen Base32-Schlüssel verdeckt eingeben oder unterstützte Klartextexporte aus Aegis und 2FAS öffnen.
 - Die erneut geöffnete Datenbank mit der Quelle vergleichen, ohne Änderungen vorzunehmen.
@@ -28,17 +28,17 @@
 
 ## Installation unter Windows
 
-[Windows-ZIP und Prüfsummen herunterladen](https://github.com/BixHub/Bix-KeePassOTP/releases/tag/v2.1.0)
+[Windows-ZIP und Prüfsummen herunterladen](https://github.com/BixHub/Bix-KeePassOTP/releases/tag/v2.1.1)
 
 Ziel: **KeePass 2.61 und .NET Framework 4.8**. Die Oberfläche folgt der Windows-Anzeigesprache (Deutsch, sonst Englisch). Kein Plugin für KeePassXC oder Android. Die DLLs sind nicht signiert und laufen mit den Rechten von KeePass. Erst in einer separaten Testinstallation mit künstlichen Einträgen ausprobieren. Eine unabhängige Sicherung und Wiederherstellungscodes getrennt aufbewahren.
 
-1. Vergleiche in PowerShell `Get-FileHash .\KeePassOtpBridge-2.1.0-Windows.zip` mit `SHA256SUMS.txt`. Eine Prüfsumme belegt nicht die Herkunft. Entpacke die ZIP außerhalb von KeePass.
+1. Vergleiche in PowerShell `Get-FileHash .\Bix-KeePassOTP-2.1.1-Windows.zip` mit `SHA256SUMS.txt`. Eine Prüfsumme belegt nicht die Herkunft. Entpacke die ZIP außerhalb von KeePass.
 2. Öffne über **Extras → Plugins** den Plugin-Ordner. Speichere und schließe KeePass. Verschiebe beim Update den bisherigen OtpBridge-Ordner aus dem Plugin-Verzeichnis heraus.
 3. Kopiere den Ordner **OtpBridge** mit allen fünf DLLs in den Plugin-Ordner. Starte KeePass und prüfe unter **Extras → Plugins**, ob das Plugin geladen ist. Zum Entfernen bei geschlossenem KeePass nur diesen Ordner herausnehmen.
 
 ## Import und Prüfung
 
-Öffne **Extras → Bix KeePassOTP → 2FA importieren** (in 2.1.0: **Extras → OTP Bridge → 2FA importieren**).
+Öffne **Extras → Bix KeePassOTP → 2FA importieren**.
 
 1. Öffne eine gespeicherte KDBX. Beende Bildschirmfreigaben. Behalte die Originale auf dem Smartphone. Wähle in Google Authenticator **Konten übertragen → Konten exportieren** oder nutze den Einrichtungs-QR eines einzelnen Dienstes.
 2. Scanne jede Seite einmal per Kamera, markiere einen sichtbaren Bildschirmbereich auf einem Monitor oder öffne bzw. ziehe eine PNG-/JPEG-Datei ins Fenster. Alternativ kannst du einen Base32-Schlüssel verdeckt eingeben oder einen unterstützten Export laden. Erst vollständige Übertragungen lassen sich übernehmen.
