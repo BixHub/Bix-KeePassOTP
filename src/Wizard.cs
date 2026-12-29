@@ -150,7 +150,7 @@ internal sealed partial class Wizard : Form, IGwmWindow
         initialHash = db.HashOfFileOnDisk == null ? null : db.HashOfFileOnDisk.ToArray();
         StillActive = () => db.IsOpen;
         entries = Vault.Entries(db);
-        Text = "KeePassOtpBridge   /   " + System.IO.Path.GetFileName(initialPath);
+        Text = Ui.ProductName + "   /   " + System.IO.Path.GetFileName(initialPath);
         SuspendLayout();
         AutoScroll = true;
         ShowInTaskbar = false;
@@ -166,7 +166,7 @@ internal sealed partial class Wizard : Form, IGwmWindow
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MinimizeBox = false;
         Put(heading, 24, 12, 660, 40).Font = new Font(Font.FontFamily, 18, FontStyle.Bold);
-        var brand = Put(L("KeePassOtpBridge"), 688, 14, 192, 34);
+        var brand = Put(L(Ui.ProductName), 688, 14, 192, 34);
         brand.ForeColor = Teal;
         brand.TextAlign = ContentAlignment.MiddleRight;
         brand.Font = new Font(Font, FontStyle.Bold);

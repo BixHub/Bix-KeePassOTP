@@ -55,7 +55,7 @@ internal sealed partial class Wizard
                                        "Schlüssel. Nicht in synchronisierten Ordnern ablegen. Fortfahren?",
                                        "Open existing unencrypted exports only. They contain secret keys. Keep them " +
                                        "out of synced folders. Continue?"),
-                                "KeePassOtpBridge", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
+                                Ui.ProductName, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning,
                                 MessageBoxDefaultButton.Button2) != DialogResult.OK ||
                 !MayRead())
                 return;

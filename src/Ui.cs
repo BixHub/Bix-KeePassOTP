@@ -5,6 +5,7 @@ namespace OtpBridge
 {
 internal static class Ui
 {
+    internal const string ProductName = "Bix KeePassOTP";
     internal static readonly Color Ink = Color.FromArgb(24, 43, 61), Teal = Color.FromArgb(0, 102, 100),
                                    Muted = Color.FromArgb(76, 98, 115), Paper = Color.FromArgb(242, 247, 249),
                                    Mint = Color.FromArgb(220, 245, 237), Sand = Color.FromArgb(255, 244, 221);

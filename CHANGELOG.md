@@ -1,3 +1,8 @@
+# Bix KeePassOTP 2.1.1 (unreleased)
+
+- Renamed KeePassOtpBridge to Bix KeePassOTP in the plugin list, menus and dialogs. The DLL name, install folder, preferences and backup locations stay the same.
+- Refreshed the English and German walkthroughs with synthetic examples. The last published version under the previous name is 2.1.0.
+
 # KeePassOtpBridge 2.1.0
 
 - One bilingual workflow for camera, selected screen region, file drop, file picker and masked manual entry. Added bounded plaintext Aegis and 2FAS import.

@@ -114,7 +114,7 @@ internal static class Inputs
         if (!active())
             return null;
         using (var font = new Font("Segoe UI", 10)) using (
-            var form = new Dialog { Text = I18n.T("OTP Bridge  /  Schlüssel eingeben", "OTP Bridge  /  Enter key"),
+            var form = new Dialog { Text = I18n.T(Ui.ProductName + "  /  Schlüssel eingeben", Ui.ProductName + "  /  Enter key"),
                                     FormBorderStyle = FormBorderStyle.FixedDialog,
                                     StartPosition = FormStartPosition.CenterParent, Font = font,
                                     AutoScaleDimensions = new SizeF(96, 96), AutoScaleMode = AutoScaleMode.Dpi,

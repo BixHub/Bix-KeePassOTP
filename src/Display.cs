@@ -52,8 +52,8 @@ internal sealed class Display : Form, IGwmWindow
         this.setup = setup;
         this.valid = valid;
         this.seconds = seconds;
-        Text = setup ? I18n.T("OTP Bridge  /  Zweites Gerät", "OTP Bridge  /  Second device")
-                     : I18n.T("OTP Bridge  /  Aktueller Code", "OTP Bridge  /  Current code");
+        Text = setup ? I18n.T(Ui.ProductName + "  /  Zweites Gerät", Ui.ProductName + "  /  Second device")
+                     : I18n.T(Ui.ProductName + "  /  Aktueller Code", Ui.ProductName + "  /  Current code");
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         StartPosition = FormStartPosition.CenterParent;
@@ -181,7 +181,7 @@ internal sealed class Display : Form, IGwmWindow
             Close();
             MessageBox.Show(I18n.T("Einrichtungs-QR nicht verfügbar. TOTP-Einstellungen prüfen.",
                                    "Setup QR code unavailable. Check your TOTP settings."),
-                            "OTP Bridge");
+                            Ui.ProductName);
         }
     }
     internal void Pulse()

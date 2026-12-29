@@ -32,7 +32,7 @@ internal sealed class SmartCopy : Form, IGwmWindow
         this.valid = valid;
         this.copy = copy;
         Name = "smartCopy";
-        Text = "OTP Bridge  /  Smart Copy";
+        Text = Ui.ProductName + "  /  Smart Copy";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
         StartPosition = FormStartPosition.CenterParent;

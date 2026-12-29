@@ -7,10 +7,10 @@ using System.Text;
 using KeePassLib.Security;
 using System.Runtime.CompilerServices;
 [assembly:InternalsVisibleTo("BridgeTests")]
-[assembly:System.Reflection.AssemblyTitle("KeePassOtpBridge")]
-[assembly:System.Reflection.AssemblyVersion("2.1.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("2.1.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("2.1.0")]
+[assembly:System.Reflection.AssemblyTitle(OtpBridge.Ui.ProductName)]
+[assembly:System.Reflection.AssemblyVersion("2.1.1.0")]
+[assembly:System.Reflection.AssemblyFileVersion("2.1.1.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("2.1.1")]
 namespace OtpBridge
 {
 internal sealed class Refusal : Exception

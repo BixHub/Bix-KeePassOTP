@@ -444,7 +444,11 @@ partial class Tests
         catch(Refusal ex) { Check(ex.Message.Contains("save"), "English save warning"); }
         locale.CurrentUICulture = new System.Globalization.CultureInfo("de-DE");
         Check(bridge.GetMenuItem(PluginMenuType.Main).DropDownItems["import"].Text.Contains("importieren"), "German import menu");
-        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,1,0,0), "plugin release version");
+        Check(bridge.GetMenuItem(PluginMenuType.Main).Text == "Bix KeePassOTP" &&
+              bridge.GetMenuItem(PluginMenuType.Entry).Text == "Bix KeePassOTP", "Bix KeePassOTP menu identity");
+        Check(((System.Reflection.AssemblyTitleAttribute)Attribute.GetCustomAttribute(typeof(OtpBridgeExt).Assembly,
+              typeof(System.Reflection.AssemblyTitleAttribute))).Title == "Bix KeePassOTP", "plugin title matches menus");
+        Check(typeof(OtpBridgeExt).Assembly.GetName().Version == new Version(2,1,1,0), "plugin release version");
         Check(Vault.Allowed(@"F:\", DriveType.Removable, true), "ready removable drive accepted without label or format");
         Check(Vault.Allowed(@"z:\", DriveType.Removable, true), "lowercase removable drive letter accepted");
         Check(Vault.Allowed(@"C:\", DriveType.Fixed, true), "existing fixed drive support");

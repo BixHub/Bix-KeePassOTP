@@ -9,7 +9,7 @@ using KeePass.Plugins;
 using KeePass.UI;
 [assembly:System.Reflection.AssemblyProduct("KeePass Plugin")]
 [assembly:System.Reflection.AssemblyDescription("Offline TOTP migration, 2FA column and enrollment QR for KeePass 2")]
-[assembly:System.Reflection.AssemblyCompany("OTP Bridge")]
+[assembly:System.Reflection.AssemblyCompany("BixHub")]
 namespace OtpBridge
 {
 public sealed class OtpBridgeExt : Plugin
@@ -168,7 +168,7 @@ public sealed class OtpBridgeExt : Plugin
             MessageBox.Show(host.MainWindow,
                             I18n.T("Kein Code kopiert. Bitte TOTP und Zwischenablage prüfen.",
                                    "No code copied. Check TOTP and the clipboard."),
-                            "OTP Bridge");
+                            Ui.ProductName);
     }
     bool Store(string code, PwEntry e, PwDatabase db)
     {
@@ -212,7 +212,7 @@ public sealed class OtpBridgeExt : Plugin
     {
         if (t != PluginMenuType.Entry && t != PluginMenuType.Main)
             return null;
-        var menu = new ToolStripMenuItem("OTP Bridge");
+        var menu = new ToolStripMenuItem(Ui.ProductName);
         var mask =
             new ToolStripMenuItem(I18n.T("Codes in der 2FA-Spalte verdecken",
                                          "Hide codes in the 2FA column")) { Name = "maskCodes", Checked = masked };
@@ -357,26 +357,26 @@ public sealed class OtpBridgeExt : Plugin
                                     I18n.T("Am Handy alle Konten behalten.\n\nSicherung: ",
                                            "Keep all accounts on your phone.\n\nBackup: ") +
                                     backup,
-                                "OTP Bridge");
+                                Ui.ProductName);
             }
         }
         catch (Refusal ex)
         {
-            MessageBox.Show(host.MainWindow, ex.Message, "OTP Bridge");
+            MessageBox.Show(host.MainWindow, ex.Message, Ui.ProductName);
         }
         catch (System.IO.IOException)
         {
             MessageBox.Show(host.MainWindow,
                             I18n.T("Laufwerk nicht lesbar. Bitte Verbindung und Dateistatus prüfen.",
                                    "Cannot read the drive. Check the connection and file status."),
-                            "OTP Bridge");
+                            Ui.ProductName);
         }
         catch (Exception)
         {
             MessageBox.Show(host.MainWindow,
                             I18n.T("Bitte Datenbankstatus und Plugin-Dateien prüfen. Keine automatische Speicherung.",
                                    "Check the database status and plugin files. Changes are not saved automatically."),
-                            "OTP Bridge");
+                            Ui.ProductName);
         }
     }
 }
